@@ -166,7 +166,8 @@ def build_font(db_path: Path, out_dir: Path, formats: tuple[str, ...] = ("ttf", 
 
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     row = conn.execute("SELECT SourceAuthor FROM jianzi LIMIT 1").fetchone()
-    author = row[0] if row and row[0] else "Custom"
+    has_author = bool(row and row[0])
+    author = row[0] if has_author else "Custom"
     texts = [r[0] for r in conn.execute("SELECT InputText FROM jianzi ORDER BY SourceID, InputText")]
     nodes: dict[str, list[Placement]] = {}
     for text, sid, dx, dy, dw, dh in conn.execute(
@@ -241,7 +242,9 @@ def build_font(db_path: Path, out_dir: Path, formats: tuple[str, ...] = ("ttf", 
             ligature_rules.append((text, mapping[text]))
 
     fea_text = _build_fea(ligature_rules, prefix_rules)
-    family = f"JianziPu {author}"
+    # 族名：有作者用作者名；默认/自定义库（无作者）用 default（PRD Q8）。
+    # 注意产物文件名仍用 author（Custom），两者互不影响。
+    family = f"JianziPu {author}" if has_author else "JianziPu default"
     name_table = {
         "familyName": family,
         "styleName": "Regular",
