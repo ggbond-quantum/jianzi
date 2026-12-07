@@ -188,7 +188,7 @@ def test_prefix_char_produces_no_spurious_variant_warning(tmp_path):
 
 
 def test_font_named_custom_when_library_has_no_author(tmp_path):
-    """自定义库不记录作者：字体名回落到 Custom，不被首个来源作者误导。"""
+    """自定义库不记录作者：产物文件名回落到 Custom，不被首个来源作者误导。"""
     db = make_fixture_db(tmp_path / "fixture.sqlite")
     conn = sqlite3.connect(db)
     conn.execute("UPDATE jianzi SET SourceAuthor = NULL")
@@ -199,6 +199,28 @@ def test_font_named_custom_when_library_has_no_author(tmp_path):
 
     assert result.author == "Custom"
     assert result.ttf_path.name == "JianziPu-Custom.ttf"
+
+
+def test_default_library_font_family_is_jianzipu_default(tmp_path):
+    """默认/自定义库（无作者）的字体族名为 JianziPu default（PRD Q8），产物文件名不变。"""
+    db = make_fixture_db(tmp_path / "fixture.sqlite")
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE jianzi SET SourceAuthor = NULL")
+    conn.commit()
+    conn.close()
+
+    result = build_font(db, tmp_path, formats=("ttf", "otf"))
+
+    assert result.ttf_path.name == "JianziPu-Custom.ttf"
+    assert result.otf_path.name == "JianziPu-Custom.otf"
+    for path in (result.ttf_path, result.otf_path):
+        assert TTFont(path)["name"].getDebugName(1) == "JianziPu default"
+
+
+def test_author_library_font_family_keeps_author(built):
+    """作者风格库的字体族名保持 JianziPu <作者>。"""
+    for path in (built.ttf_path, built.otf_path):
+        assert TTFont(path)["name"].getDebugName(1) == "JianziPu 测试作者"
 
 
 def test_single_char_code_requires_prefix(built):
