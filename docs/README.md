@@ -73,7 +73,7 @@ override an ADR.
 ## Read-on-demand — who reads what
 
 - **Product / client** → `docs/prd/index.md` → `business.md` + `roadmap.md`
-- **Guqin players / score makers** → `README.md` / `docs/zh/README-zh.md` + `docs/prd/user-flows.md`
+- **Guqin players / score makers** → `README.md` / `READMEs/zh/README-zh.md` + `docs/prd/user-flows.md`
 - **Architect** → `docs/sad/` + `docs/adr/` + `docs/CONTEXT.md`
 - **Engineer** → `docs/sad/08_crosscutting_concepts.md` + the relevant ADR + `docs/spec/`; implementation lives in `src/jianzipu/`
 - **Reviewer** → `docs/sad/` views + the current Spec's acceptance criteria + the `tools/make_test_page.py` gate result

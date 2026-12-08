@@ -1,11 +1,11 @@
-<p align="center"><img src="docs/assets/icon0.jpg" width="112" alt="JIANZI icon"></p>
+<p align="center"><img src="READMEs/assets/icon0.jpg" width="112" alt="JIANZI icon"></p>
 
 <h1 align="center">JIANZI · 减字</h1>
 <p align="center"><img src="https://img.shields.io/badge/version-0.1.0-orange.svg" alt="Version 0.1.0"></p>
 <p align="center"><strong>Compile your own jianzi font.</strong><br>A database-driven editor and compiler for guqin jianzi (减字) fonts.</p>
 
 <p align="center">
-  <a href="docs/zh/README-zh.md">简体中文</a>
+  <a href="READMEs/zh/README-zh.md">简体中文</a>
 </p>
 
 **JIANZI is in active development. Current version: 0.1.0.**
