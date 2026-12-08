@@ -1,10 +1,10 @@
 .raw/
 
 .venv/
-adr/
+/adr/
 styles/
 dist/
-spec/
+/spec/
 
 *.pyc
 *.sqlite
