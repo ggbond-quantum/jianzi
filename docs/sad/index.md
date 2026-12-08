@@ -31,6 +31,7 @@ JIANZI 是一条数据库驱动的流水线：从只读的广陵神器原始库�
 2. [06 Runtime view](06_runtime_view.md)
 3. [views/data-and-state.md](views/data-and-state.md)
 4. [09 Architecture decisions](09_architecture_decisions.md)
+5. [change-TRD：K5 部件编辑](../trd/2026-12-08-component-editing.md)（模块/接缝与接口契约）
 
 ### 门禁在哪里
 
@@ -59,7 +60,7 @@ JIANZI 是一条数据库驱动的流水线：从只读的广陵神器原始库�
 
 ## Document hierarchy
 
-SAD（当前架构）→ ADR（最新决策，`docs/adr/0001`–`0012`）→ Spec（验收，`docs/spec/`）→ PRD（产品，`docs/prd/`）/ AGENTS.md（仓库政策）。本版本没有 change TRD；领域术语表在 [docs/CONTEXT.md](../CONTEXT.md)。
+SAD（当前架构）→ ADR（最新决策，`docs/adr/0001`–`0013`）→ change TRD（`docs/trd/`，K5）→ Spec（验收，`docs/spec/`）→ PRD（产品，`docs/prd/`）/ AGENTS.md（仓库政策）。领域术语表在 [docs/CONTEXT.md](../CONTEXT.md)。
 
 ## Conflict rule
 
@@ -74,3 +75,4 @@ SAD（当前架构）→ ADR（最新决策，`docs/adr/0001`–`0012`）→ Spe
 | Version | Date | Change summary | Source |
 |---|---|---|---|
 | 0.1.0 | 2026-12-07 | bootstrap：基于现有代码、README、`docs/adr/0001`–`0012`、`docs/spec/` 三篇建立 living SAD | K3 文档补齐工作项 |
+| 0.1.0 | 2026-12-08 | K5 部件编辑整合：core.editing 条目编辑器与内存行身份（ADR 0013 proposed）、撤销历史属主与四种清栈事件、逐部件同源渲染、组件图与 NFR sweep；change-TRD 并入 | K5 工作项 |

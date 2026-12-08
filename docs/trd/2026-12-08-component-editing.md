@@ -2,7 +2,7 @@
 id: trd-2026-12-08-component-editing
 type: trd
 work_item: K5
-status: draft
+status: integrated
 supersedes: null
 owner: architect
 created: 2026-12-08
@@ -14,8 +14,9 @@ created: 2026-12-08
 - Work item: K5
 - Status: draft（模块/接缝 delta；架构 spine、全局 invariants、NFR、组件边界图归 `osp-architecture-design`）
 - Revised: 2026-12-08 — AM 初审修订：O-1/O-2 合并裁定为确认时解析目标 + 文案随目标/可编辑状态刷新（可逆 UX 细节，待 UX/r-analyst 同步 PRD/Spec 验收）；O-3 不扩展缺轮廓规则，退化包围盒记为已知边界/后续 Bug 候选；I2 改为「remove 不得删到少于 1 行，空条目合法」；调用方义务限定「仅当前绑定条目的重命名才触发绑定」；append 取整钉死为项目既有约定并附证据。
-- Inputs: 最终 Spec `docs/spec/2026-12-08-component-editing.md`（`63ecbcc`，395 行，118 条验收）；framing（D2–D8）；PRD F8 与流程 D（`48976c2`）；词表 `docs/CONTEXT.md`（`916d8fd`）；SAD 05/08、`views/data-and-state.md`；ADR 0002/0003/0005/0009/0011；定向扫描 `E:/Projects/jianzi/.osp/context/scans/K5-targeted.md`（基线 `cdda4476`）；`AGENTS.md`。
-- 证据基线：`src/`、`tests/`、`pyproject.toml` 自扫描基线 `cdda4476` 至 HEAD `63ecbcc5` 零改动（`git diff --stat` 为空），扫描的 file:line 证据全部仍然有效；本文引用记 `[E-n]` 时指向该扫描，直接引用记 file:line。
+- Revised: 2026-12-08 — 架构整合（基线 `ceec0b1`）：O-1/O-2 已由 PRD `961467f` 与 Spec `ceec0b1` 同步（含新增的第三条禁用原因「中栏没有显示减字，请先选中一个减字」），移除「待同步 / 未同步前以本节为准」的临时优先级表述；O-3 以 Spec「留给下一阶段」的既有 Bug 候选条目为准；O-5 的取整语义已由 Spec 写成逐位复算验收；ADR 0013 已落 `docs/adr/0013-entry-editor-identity.md`（proposed）；SAD 05/08/09/10、views/data-and-state、index 已并入本 delta。PRD/Spec/词表与代码零改动。
+- Inputs: 最终 Spec `docs/spec/2026-12-08-component-editing.md`（`ceec0b1`，125 条验收、14 组，全部未勾选）；framing（D2–D9）；PRD F8 与流程 D（`961467f`）；词表 `docs/CONTEXT.md`（`916d8fd`）；SAD 05/08、`views/data-and-state.md`；ADR 0002/0003/0005/0009/0011；定向扫描 `E:/Projects/jianzi/.osp/context/scans/K5-targeted.md`（基线 `cdda4476`）；`AGENTS.md`。
+- 证据基线：`src/`、`tests/`、`pyproject.toml` 自扫描基线 `cdda4476` 至 HEAD `ceec0b1` 零改动（`git diff --stat cdda4476..ceec0b1 -- src tests pyproject.toml` 实测为空，exit 0），扫描的 file:line 证据全部仍然有效；本文引用记 `[E-n]` 时指向该扫描，直接引用记 file:line。
 - 未重做全仓扫描；`extract/emf.py`、`compile/cli.py`、`tools/` 等扫描已排除的区域仍不在范围内。
 
 ## 1. 受影响模块现状（SAD 05 view delta 的「现状」部分）
@@ -54,7 +55,7 @@ created: 2026-12-08
 推荐。按行构造 `Placement`、逐行调用同一合成函数再合并，与编译同源；像素等价性由「逐部件处理 ⇒ 拼接等于合并」保证（E-92）。备选（给 `Placement` 加 Seq/row_id 或新增 `placements_with_rows`）动公共读接口与 4 处构造点 + 7 处相等断言（E-209–E-213），被 Spec 排除。
 
 **D6 — 「加入当前减字」的浏览器实例是纯选择器 + 一个回调，不持有工作副本连接。**
-推荐。候选清单作为数据传入、写入经回调落到 `EntryEditor.append`，新路径不产生第二个连接，悬空连接问题（E-76–E-80、U7）不再扩大；工具栏用法保持现状不动。确认目标按 AM 裁定（可逆 UX 细节）：点击确认时以主窗口中栏当时显示的自定义库条目为准，写入前回调再次解析校验；按钮文案随目标条目与可编辑状态刷新（见 §3.4，待 UX/r-analyst 同步 PRD/Spec 验收）。
+推荐。候选清单作为数据传入、写入经回调落到 `EntryEditor.append`，新路径不产生第二个连接，悬空连接问题（E-76–E-80、U7）不再扩大；工具栏用法保持现状不动。确认目标按 AM 裁定（可逆 UX 细节）：点击确认时以主窗口中栏当时显示的自定义库条目为准，写入前回调再次解析校验；按钮文案随目标条目与可编辑状态刷新（已同步：PRD `961467f`、Spec `ceec0b1`，见 §3.4）。
 
 ## 3. 接口与约定 delta（SAD 08 view delta，供合并）
 
@@ -108,7 +109,7 @@ class EntryEditor:
 
 **append 细节**（Spec:115/122/198 的几何与轮廓规则进 core，GUI 不计算摆放）：
 1. 轮廓：`outline_source` 给定则从中读 `ComponentEntry`，缺失时回落到工作副本自身；两处都缺抛 `KeyError(stroke_id)`。经 `_insert_components` 写入，已存在则跳过（E-115）。
-2. 几何：条目非空时 W/H 取现有行宽高的中位数（偶数个取中间两值平均，可为带 .5 的值），缩放系数 = min(W/OrgWidth, H/OrgHeight)，宽高 = OrgWidth/OrgHeight 各乘系数后**取最近整数**，在 350 字身框内居中。取整钉死为项目既有约定：宽高用 Python `round()`（0.5 舍入到偶数），居中用整除 `(GRID_SIZE - w) // 2`、`(GRID_SIZE - h) // 2`（余数归右/下）——与全仓唯一取整点 `fit_component_placement`（`library.py:239-241`）逐式相同；Spec:261 的「四舍五入」即此实现的最近整数语义，公式不变、可逐位复算。空条目时直接调用 `fit_component_placement`（E-127，Spec:122），与上述公式同源。
+2. 几何：条目非空时 W/H 取现有行宽高的中位数（偶数个取中间两值平均，可为带 .5 的值），缩放系数 = min(W/OrgWidth, H/OrgHeight)，宽高 = OrgWidth/OrgHeight 各乘系数后**取最近整数**，在 350 字身框内居中。取整钉死为项目既有约定：宽高用 Python `round()`（0.5 舍入到偶数），居中用整除 `(GRID_SIZE - w) // 2`、`(GRID_SIZE - h) // 2`（余数归右/下）——与全仓唯一取整点 `fit_component_placement`（`library.py:239-241`）逐式相同。Spec `ceec0b1` 已把该验收改写为逐位复算的 `round()` 最近整数语义（含 .5 边界判据），与本节逐式一致，公式不变。空条目时直接调用 `fit_component_placement`（E-127，Spec:122），与上述公式同源。
 3. 落库 + 快照 + 步骤 + `on_write`，返回新 `NodeRow`。撤销该步只删 node 行，已复制的轮廓保留（Spec:198）。
 
 **错误模式**：未知 `row_id` → `KeyError(row_id)`；I2/I5 违例 → `ValueError`（中文消息，与库内风格一致）；轮廓不可得 → `KeyError(stroke_id)`；sqlite3 错误原样上抛。GUI 的置灰规则（Spec:69-86）是第一道防线，这些异常是接缝上的不变量兜底，不是 UI 文案来源。
@@ -147,7 +148,7 @@ def entry_editor(self, shown_text: str | None) -> EntryEditor | None
 - 同一窗口类、构造参数区分模式；不引入模式接口/子类（变化在按钮可见性与确认回调，一个类足够）。
 - 工具栏用法（加入自定义库）：行为与界面完全不变（Spec:259）。
 - 加入当前减字用法：标题「添加部件」；隐藏「加载风格库…」「打开自定义库…」「加入自定义库」与编码输入框；单选网格；唯一按钮「加入当前减字「<减字名称>」」；确认 → `on_add_to_entry(stroke_id)` 回调 MainWindow → `EntryEditor.append(stroke_id, outline_source=第一个已加载风格库或 None)` → 状态栏提示、中栏刷新。Esc/关闭不写（Spec:110）。
-- **确认目标（AM 裁定，可逆 UX 细节；待 UX/r-analyst 同步 PRD/Spec 验收）**：确认时以主窗口中栏**当时显示**的自定义库条目为目标（Spec:104 的字面语义）；中栏目标条目或可编辑状态变化时刷新按钮文案与可用性。目标切换为另一可编辑条目时窗口保留、文案必须更新；无自定义库、无当前条目或当前为风格库只读版本时确认不可用，原因沿用 Spec 既有只读文字（「未打开自定义库，无法编辑部件」「风格库版本只读，部件编辑只适用于自定义库版本」，Spec:77-78），**不新造文案**。
+- **确认目标（已同步：PRD `961467f` F8「加入当前减字」的目标与可用性；Spec `ceec0b1` 同组验收与「禁用原因文字」表）**：确认时以主窗口中栏**当时显示**的自定义库条目为目标；中栏目标条目或可编辑状态变化时刷新按钮文案与可用性。目标切换为另一可编辑条目时窗口保留、文案必须更新。按钮不可用有三种情形，各用「禁用原因文字」表中的准确文字：中栏显示风格库版本（「风格库版本只读，部件编辑只适用于自定义库版本」）；没有打开自定义库（「未打开自定义库，无法编辑部件」）；自定义库还开着但中栏没有显示减字（「中栏没有显示减字，请先选中一个减字」，PRD `961467f` 新增，与「未打开自定义库」分开）。
 - **回调写入前再次解析校验**：`on_add_to_entry` 的实现先经 `entry_editor(中栏当前显示文本)` 重新解析目标并校验可编辑，通过才 `append`；校验失败不产生任何 node/轮廓写入、撤销步或标脏；不存在「写旧目标」的路径。
 - 候选清单在打开窗口时作为数据传入：主窗口已加载风格库时用其一（各风格库 component 表逐行一致，ADR 0002，「该风格库」单复数无实质差别，O-7）；否则用自定义库 `component_list()`（`library.py:85-92`）。两处皆空时入口置灰（Spec:84）。
 - 该模式下的浏览器实例**不持有**任何库连接、不直接调用 core 写函数；工具栏用法维持现状（自开连接 + `create_component_entry`，E-24/E-77），其悬空连接风险（U7）是既有行为，不在本次范围。
@@ -205,14 +206,14 @@ def entry_editor(self, shown_text: str | None) -> EntryEditor | None
 
 ## 7. ADR 需求判断
 
-一条够格：**「node 行身份与撤销快照放在 core.editing，内存身份不入库」**——不显然（身份契约反直觉：主键不是身份）、有真实取舍（新模块 + 新写路径接口 vs GUI 逻辑扩散）、难逆（调用方与测试都锚在 row_id 上，M4 会复用）。建议在 `osp-architecture-design` 合并 SAD 05 时落 `docs/adr/0013-entry-editor-identity.md`（或合并者命名），本文 §2 D1–D3 与 §3.1 即其素材。其余决定（快照撤销、会话属主、逐行渲染、浏览器模式）随 SAD 05/08 delta 记录即可，不需要各自 ADR。
+已落：**「node 行身份与撤销快照放在 core.editing，内存身份不入库」**——不显然（身份契约反直觉：主键不是身份）、有真实取舍（新模块 + 新写路径接口 vs GUI 逻辑扩散）、难逆（调用方与测试都锚在 row_id 上，M4 会复用）。ADR 为 `docs/adr/0013-entry-editor-identity.md`（四段模板 + 客户摘要，status proposed，待客户接受）；决策日志与 ADR index 已同步（SAD 09）。其余决定（快照撤销、会话属主、逐行渲染、浏览器模式）随 SAD 05 的 AD 表与本 TRD 记录，不需要各自 ADR。
 
 ## 8. Open questions
 
-**已裁定（本轮 AM 初审，记录如下）**
-- **O-1/O-2（合并裁定，可逆 UX 细节）**：确认时以中栏当时显示的自定义库条目为目标；文案随目标/可编辑状态刷新；目标切到另一可编辑条目时窗口保留、文案更新；无库/无当前条目/风格库只读版本时确认不可用并沿用 Spec 既有只读原因；回调写入前再次解析校验，失败不产生 node/轮廓写入、撤销步或标脏（详见 §3.4）。**仍需 UX/r-analyst 把这组行为同步进 PRD F8 与 Spec 验收**，未同步前实现以本节为准。
-- **O-3**：退化包围盒不在 K5 扩展缺轮廓规则——无虚线框占位、无新产品行为，异常按现状上抛；记为已知边界、后续 Bug 候选（§3.3），已移出 Qt 验证清单。
-- **O-5**：取整已钉死——宽高 Python `round()`（半偶舍入）、居中 `(GRID_SIZE - w) // 2`，与全仓唯一取整点 `fit_component_placement`（`library.py:239-241`）逐式相同；批准公式不变，测试含 .5 边界用例（§5）。
+**已裁定并同步（实现以 PRD/Spec 为准，本节只留出处）**
+- **O-1/O-2（合并裁定，可逆 UX 细节）**：确认时以中栏当时显示的自定义库条目为目标；文案随目标/可编辑状态刷新；目标切到另一可编辑条目时窗口保留、文案更新；回调写入前再次解析校验，失败不产生 node/轮廓写入、撤销步或标脏。**已同步**：PRD `961467f` F8「加入当前减字」的目标与可用性 + 「禁用原因文字」表；Spec `ceec0b1` 同组验收（含窗口开着时目标变化的五条新验收）。
+- **O-3**：退化包围盒不在 K5 扩展缺轮廓规则——无虚线框占位、无新产品行为，异常按现状上抛；Spec `ceec0b1`「留给下一阶段」已把它列为 K5 之外的既有 Bug 候选（§3.3），已移出 Qt 验证清单。
+- **O-5**：取整已钉死——宽高 Python `round()`（半偶舍入）、居中 `(GRID_SIZE - w) // 2`，与全仓唯一取整点 `fit_component_placement`（`library.py:239-241`）逐式相同；Spec `ceec0b1` 已把它写成逐位复算验收（含 .5 边界判据），公式不变。
 
 **仍然开放**
 - O-4 同等价类两个自定义条目（重命名他条目进入同类）：`find()[0]` 取舍不定；属 U3 数据形态未知项，现阶段不设计；非当前条目重命名不触发绑定（§3.2），此边界不影响本设计。

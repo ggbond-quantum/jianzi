@@ -14,7 +14,7 @@ applies_to: 0.1.0
 
 ## Decision log
 
-> ADR 以序号命名（0001–0012），多数未记录确切日期；可考者：0010–0012 的变更说明日期为 2026-10-30，0004/0005/0006/0007 有 2026-10 修订。Date 列记 ADR 序号，与文件名对齐。
+> ADR 以序号命名（0001–0013），多数未记录确切日期；可考者：0010–0012 的变更说明日期为 2026-10-30，0004/0005/0006/0007 有 2026-10 修订，0013 于 2026-12-08 随 K5 提出。Date 列记 ADR 序号，与文件名对齐。
 
 | Date | Decision | Record | Status | Supersedes |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ applies_to: 0.1.0
 | 0010 | 声明 936（GB2312）码页位，让 Word 把字体当作中文字体 | `docs/adr/0010-declare-chinese-codepage.md` | accepted | 0008 元数据部分的补充 |
 | 0011 | 空白汉字字形必须带不可见轮廓（Word 把空轮廓当缺字） | `docs/adr/0011-empty-glyph-font-substitution.md` | accepted | 0004 的空白字形细节 |
 | 0012 | Word 兼容模式不应用 OpenType 连字；只支持现代格式文档 | `docs/adr/0012-word-compatibility-mode-ligatures.md` | accepted | — |
+| 0013 | 部件行身份与撤销快照位于 core.editing：内存 row_id 不入库、整条目快照撤销、GUI 零 SQL | `docs/adr/0013-entry-editor-identity.md` | proposed（K5，待客户接受） | — |
 
 ## ADR index
 
@@ -47,6 +48,7 @@ applies_to: 0.1.0
 | 0010 声明 936 码页位 — `docs/adr/0010-declare-chinese-codepage.md` | accepted |
 | 0011 空白字形带不可见轮廓 — `docs/adr/0011-empty-glyph-font-substitution.md` | accepted |
 | 0012 Word 兼容模式与连字 — `docs/adr/0012-word-compatibility-mode-ligatures.md` | accepted |
+| 0013 条目编辑器与内存行身份 — `docs/adr/0013-entry-editor-identity.md` | proposed |
 
 ## How to add a decision
 

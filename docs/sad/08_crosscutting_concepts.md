@@ -40,3 +40,11 @@ applies_to: 0.1.0
 - `tests/` 覆盖 9 个模块（compile、compile_cli、emf、extract、extract_cli、gui、library、source、synthesis），118–119 tests；新增规则需先有 RED 断言。
 - 发布门禁以真实宿主行为为准：uharfbuzz 全量塑形、Pillow 渲染覆盖率对账、Windows GDI 私有注册逐用例验证。
 - 预览与编译一致性用逐像素 diff 回归（「聲」6→3 轮廓、差异 0）与 WindingFill 填充断言锁定。
+
+## 8.8 部件编辑的横切规则（K5，ADR 0013）
+
+- **GUI 零 SQL**：node 行的写入只经 `core.editing.EntryEditor`（SAD 05 AD-6）；`src/jianzipu/gui/` 内不出现 SQL 字符串。绑定编辑期间，该条目 node 行的唯一写方是编辑器；`component` 表只按「已存在则跳过」插入，`jianzi` 表从不被编辑触碰。
+- **取整唯一约定**：全仓取整只有 `fit_component_placement`（`core/library.py:239-241`）与新增部件的同一公式——宽高用 Python `round()`（乘积小数部分恰为 `.5` 时舍入到偶数），居中用 `(350 - 宽) // 2`、`(350 - 高) // 2`（余数归右、归下）。Spec `ceec0b1` 的验收按此逐位复算；新代码不得引入第二种取整。
+- **撤销快照不落盘**：撤销历史是条目行集的内存快照（AD-8）；任何路径不得把它写入文件。撤销/重做写工作副本会重新标脏；标脏语义见词表「标脏」——它是「保存之后写过工作副本」，不等于「与磁盘不同」。
+- **等价类条目身份**：跨库「同一条目」按 `equivalence_key` 判定（ADR 0006 的读取侧机制），不做输入编码的字面比较（Spec `ceec0b1` 实现注意事项；词表「条目」「等价匹配」）。
+- **每条路径显式 WindingFill**：8.3 的规则对逐部件路径同样生效——K5 的单行 `QPainterPath` 与合并累加器都必须显式设置（AGENTS.md 陷阱清单）。

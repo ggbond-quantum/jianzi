@@ -42,6 +42,23 @@ applies_to: 0.1.0
 | 数据 | 自定义库简体转换冲突 | ADR 0006：34617 条中 0 冲突 | 0 |
 | 宿主 | 936 位与空白字形轮廓 | `tests/test_compile.py` | cp1=0x40001；numberOfContours==1 |
 
+## K5 NFR coverage
+
+PRD `features.md` 的 NFR-1–NFR-7 加上架构维度全量 sweep；每项为 rule、deferred 或 open，无静默遗漏。
+
+| 维度 | 来源 | 结论 |
+|---|---|---|
+| 性能 | PRD NFR-4（GUI 交互时延 TBD）；ADR 0005 规整耗时基线 | rule：拖动期间零 DB 写、不调 core（仅预览偏移），松开一次单事务落盘（AD-6/§3.3）；轮廓规整复用既有实现，不引入第二条耗时路径。交互时延具体目标 **deferred**（PRD 标 TBD，待客户定标） |
+| 可靠性/可用性 | —（Spec 数据边界） | rule：DB 写入单事务，失败不留半截、内存行集与撤销栈不变（TRD §3.1）；崩溃丢弃临时副本，磁盘原文件完好（CustomSession 设计）；关闭/切换三选兜底未保存更改 |
+| 安全/隐私 | PRD NFR-2 | rule：`.raw/`、`styles/`、自定义库磁盘原文件只读（AD-3）；撤销历史不写文件（AD-8）；无网络、无遥测、无账号 |
+| 可观测性 | — | **deferred**：单机桌面应用，现状无结构化日志设施；用户可见反馈走状态栏（Spec「状态栏」节）。若引入日志另立决定，不在 K5 范围 |
+| 部署/环境 | PRD NFR-5 | rule：Windows 优先、uv 管理、Python ≥ 3.12、PySide6；GDI 校验仅 Windows（8.5）；无安装器/服务变更 |
+| 维护性 | — | rule：node 写入单一接缝（AD-6），调用方与测试跨同一接缝；新增规则先有 RED 断言（8.7）；六个承重设计固定不改（TRD §2） |
+| 可访问性/i18n | PRD NFR-6 | rule：F8 键盘可达、焦点可见、禁用原因可见、层数可读（Spec「无障碍底线」）；界面文字中文；缺轮廓与选中用线型区分 |
+| 合规 | PRD NFR-7 / Q2 裁决 | rule：暂不分发原库、风格库及由其编译的字体；产物与库文件不含遥测数据；LICENSE 待权利人书面许可 |
+| 成本 | — | **deferred**：单机应用，无运行时云资源；成本为开发与人工验收（含客户 Word 核对） |
+| 可扩展性 | — | **deferred**：单用户单库；数据规模以真实库为准（114 库 / 258 部件量级），无水平扩展需求 |
+
 ## Release evidence
 
 - `uv run pytest` 全绿（含 Windows GDI 私有注册用例）。

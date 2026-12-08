@@ -64,7 +64,7 @@ ADR 被接受后正文冻结；SAD 就地更新、每次追加一行 Revision hi
 |---|---|---|
 | `.raw/` | 无（只读资产） | 不写入 |
 | `styles/*.sqlite` | `extract.build.build_style_db`（抽取） | 目标已存在时重建；其余流程只读 |
-| 自定义库 `.sqlite` | `core.library` 写函数（经 `CustomSession` 工作副本） | 编辑写临时副本；保存才刷回；未保存三选提示；冲突不覆盖 |
+| 自定义库 `.sqlite` | `core.library` 写函数（经 `CustomSession` 工作副本）；绑定条目的 node 行另经 `core.editing.EntryEditor`（K5，唯一写方） | 编辑写临时副本；保存才刷回；未保存三选提示；冲突不覆盖 |
 | `dist/` | `compile.builder`（经 `jianzi-compile`） | 只写输出目录 |
 | `docs/sad/` | architect（唯一写入者） | 更新追加 Revision history |
 | `.osp/` | OSP 运行时 | 非产品数据，受管 |
@@ -85,6 +85,10 @@ ADR 被接受后正文冻结；SAD 就地更新、每次追加一行 Revision hi
 ```text
 自定义库条目：  不存在 → 工作副本中新增/挑选(标脏) → 保存(刷回磁盘) → 重命名/删除
                        ↘ 关闭/切换：保存 / 放弃 / 取消 三选
+
+撤销历史（K5）：绑定条目时积累（仅内存，整条目行集快照） ⇄ 中栏版本切换保留
+                       → 四种清栈事件：切换到其他等价类条目 / 当前条目重命名到另一等价类 /
+                         当前条目被删除 / 关闭自定义库；保存不清空，不写入文件
 
 字体产物：      未生成 → dist 生成(TTF/OTF + mapping + fea) → 发布门禁全绿 → 可发布
                        ↘ 任一校验失败 → 回编译或数据修正
