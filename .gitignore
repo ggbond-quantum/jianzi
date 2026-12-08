@@ -1,10 +1,33 @@
 .raw/
-.superpowers/
+
 .venv/
 adr/
 styles/
 dist/
+spec/
 
 *.pyc
 *.sqlite
 __pycache__/
+
+.trae/
+
+AGENTS.md
+
+tmp/
+
+roles/
+
+docs/adr/
+docs/spec/
+docs/intent/
+docs/prd/
+docs/sad/
+docs/CONTEXT.md
+
+
+
+# >>> OSP 
+.osp/
+
+# <<< OSP 

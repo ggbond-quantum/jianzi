@@ -22,7 +22,7 @@ Stay tuned...
 
 ## Jianzi Font File
 
-We will provide jianzi font files, including FFT and OFT.
+We will provide jianzi font files, including TTF and OTF.
 
 ## Installation
 
