@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from math import cos, radians, sin
 
 from svgpathtools import CubicBezier, Line, Path, QuadraticBezier, parse_path
 
@@ -12,6 +13,18 @@ class Placement:
     y: float
     w: float
     h: float
+    rotation: float = 0  # 度，屏幕顺时针（Y 向下），0 = 不旋转（D7 兼容扩展）
+
+
+def _rotation_pair(degrees: float) -> tuple[float, float]:
+    """旋转角 → (cos, sin)；旋转数学只此一处（AD-11，place_components 与 rotated_aabb 共用）。"""
+    theta = radians(degrees)
+    return cos(theta), sin(theta)
+
+
+def _rotated(dx: float, dy: float, cos_t: float, sin_t: float) -> tuple[float, float]:
+    """相对向量绕原点转正角 = 屏幕顺时针（网格 Y 向下）。"""
+    return dx * cos_t - dy * sin_t, dx * sin_t + dy * cos_t
 
 
 def _transform_path(path: Path, sx: float, sy: float, tx: float, ty: float) -> Path:
@@ -30,6 +43,46 @@ def _transform_path(path: Path, sx: float, sy: float, tx: float, ty: float) -> P
     return Path(*segments)
 
 
+def _rotate_path(path: Path, cx: float, cy: float, degrees: float) -> Path:
+    """绕 (cx, cy) 顺时针（屏幕方向，Y 向下）旋转 degrees 度。"""
+    cos_t, sin_t = _rotation_pair(degrees)
+
+    def xf(z: complex) -> complex:
+        rx, ry = _rotated(z.real - cx, z.imag - cy, cos_t, sin_t)
+        return complex(cx + rx, cy + ry)
+
+    segments = []
+    for seg in path:
+        seg_type = type(seg)
+        attrs = {
+            name: xf(getattr(seg, name))
+            for name in ("start", "control1", "control2", "end")
+            if hasattr(seg, name)
+        }
+        segments.append(seg_type(**attrs))
+    return Path(*segments)
+
+
+def rotated_aabb(
+    x: float, y: float, w: float, h: float, rotation: float
+) -> tuple[float, float, float, float]:
+    """摆放矩形绕自身中心旋转 rotation 度后各角点的轴对齐包围盒 (x0, y0, x1, y1)。
+
+    0° 精确退化为原矩形；正角 = 屏幕顺时针（Y 向下），与 place_components 同一数学。
+    """
+    if rotation == 0:
+        return (x, y, x + w, y + h)
+    cx, cy = x + w / 2, y + h / 2
+    cos_t, sin_t = _rotation_pair(rotation)
+    corners = []
+    for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)):
+        rx, ry = _rotated(dx, dy, cos_t, sin_t)
+        corners.append((cx + rx, cy + ry))
+    xs = [corner[0] for corner in corners]
+    ys = [corner[1] for corner in corners]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
 def place_components(placements: list[Placement], components: dict[int, str]) -> list[Path]:
     placed = []
     for p in placements:
@@ -41,7 +94,10 @@ def place_components(placements: list[Placement], components: dict[int, str]) ->
             raise ValueError(f"部件 {p.stroke_id} 的路径包围盒退化")
         sx = p.w / bw
         sy = p.h / bh
-        placed.append(_transform_path(path, sx, sy, p.x - xmin * sx, p.y - ymin * sy))
+        out = _transform_path(path, sx, sy, p.x - xmin * sx, p.y - ymin * sy)
+        if p.rotation:  # 0° 短路：输出与既有路径逐位相同（D8）
+            out = _rotate_path(out, p.x + p.w / 2, p.y + p.h / 2, p.rotation)
+        placed.append(out)
     return placed
 
 

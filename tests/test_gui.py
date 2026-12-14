@@ -946,25 +946,34 @@ def test_history_context_menu_contents(tmp_path, qapp):
     create_custom_db(custom)
 
     window = MainWindow()
+    window._ask_first_edit = lambda text: True  # D11：风格版本 armed 可编辑（不弹模态框）
+
+    def history_parts(menu):
+        by_text = {a.text(): a for a in menu.actions()}
+        entries = [
+            a.text()
+            for a in menu.actions()
+            if isinstance(a.data(), tuple) and a.data()[0] == "jump"
+        ]
+        return by_text["返回"], by_text["前进"], entries
+
     try:
         window.load_style_library(style)
         window.load_custom_library(custom)
-        menu = window._build_history_menu()
-        back, forward = menu.actions()[0], menu.actions()[1]
+        back, forward, entries = history_parts(window._build_history_menu())
         assert not back.isEnabled() and not forward.isEnabled()  # 空历史
+        assert entries == []
 
         root = window._style_tree.topLevelItem(0)
         window._style_tree.setCurrentItem(root.child(0))
         window._style_tree.setCurrentItem(root.child(2))
-        menu = window._build_history_menu()
-        back, forward = menu.actions()[0], menu.actions()[1]
+        back, forward, entries = history_parts(window._build_history_menu())
         assert back.isEnabled() and not forward.isEnabled()
-        entries = [a.text() for a in menu.actions()[3:]]  # 跳过分隔线
         assert entries == ["style：大七", "style：上七九應合散勾五"]
 
         window._history_back()
-        menu = window._build_history_menu()
-        assert menu.actions()[1].isEnabled()  # 前进可用
+        _back, forward, _entries = history_parts(window._build_history_menu())
+        assert forward.isEnabled()  # 前进可用
     finally:
         window.close()
 
