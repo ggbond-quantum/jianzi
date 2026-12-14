@@ -14,15 +14,15 @@ repository-root `AGENTS.md`; product requirements are in
 |---|---|---|---|
 | SAD | `docs/sad/` | Fixed (`index.md` + twelve chapters + `views/data-and-state.md`) | Living directory; front-matter `type: sad`, `version`, `applies_to`; updated in place |
 | PRD | `docs/prd/` | Fixed six files (`index` / `business` / `features` / `user-flows` / `roadmap` / `structure`) | Living directory; front-matter `type: prd`, `version`, `applies_to`, `id` |
-| ADR | `docs/adr/` | Sequential `0001`–`0012` | Single file; text frozen once accepted; never renamed or moved |
-| Spec | `docs/spec/` | `<yyyy-mm-dd>-<title>.md` | Single file; three change notes (GUI split, blank-glyph substitution, 936 codepage) |
+| ADR | `docs/adr/` | Sequential `0001`–`0015` | Single file; text frozen once accepted; never renamed or moved |
+| Spec | `docs/spec/` | `<yyyy-mm-dd>-<title>.md` | Single file; five change notes (GUI split, blank-glyph substitution, 936 codepage, component editing, deferred review findings) |
 | CONTEXT | `docs/CONTEXT.md` | Fixed | Domain glossary (Term / Definition / Avoid); not a dated document |
 | Architecture scan digest | `.osp/context/architecture.md` | Generated | Directory-level L0 structure analysis, not architectural truth |
 
 Naming: lowercase ASCII hyphenated slugs. The historical `docs/adr/CONTEXT.md`
 is a pre-existing glossary and was not moved or renamed in this pass; the
 glossary at the root `docs/CONTEXT.md` is authoritative. Engineering
-implementation details are in `.superpowers/encoding-scheme.md` (local file).
+implementation details live in `docs/sad/` and `docs/spec/`.
 
 ## Software Architecture Document (SAD)
 
@@ -34,7 +34,7 @@ Markdown + Mermaid, and minimal front-matter `type: sad`, `version`,
 Document hierarchy:
 
 ```text
-SAD (current architecture) → ADR (latest decisions, docs/adr/0001–0012)
+SAD (current architecture) → ADR (latest decisions, docs/adr/0001–0015) / change-TRD (docs/trd/)
   → Spec (acceptance, docs/spec/) → PRD (product, docs/prd/) / AGENTS.md (repository policy)
 ```
 
@@ -82,14 +82,14 @@ override an ADR.
 ## Completeness checklist
 
 - [x] **PRD six files**: `docs/prd/index.md`, `business.md`, `features.md`, `user-flows.md`, `roadmap.md`, `structure.md` (status: review, pending client review)
-- [x] **SAD 13 files**: `docs/sad/index.md` + chapters `01`–`12`; plus the deep-dive view `docs/sad/views/data-and-state.md` (14 markdown files in total)
+- [x] **SAD 14 files**: `docs/sad/index.md` + chapters `01`–`12` + the deep-dive view `docs/sad/views/data-and-state.md` (14 markdown files in total)
 - [x] **CONTEXT**: `docs/CONTEXT.md` (domain glossary; the historical `docs/adr/CONTEXT.md` is retained unchanged)
-- [x] **ADR**: `docs/adr/0001`–`0012`, 12 documents, all accepted
-- [x] **Spec**: three change notes in `docs/spec/` (2026-10-20, 2026-10-30 ×2)
-- [x] **Docs index**: this file, `docs/README.md`; the machine index `.osp/docs/index.jsonl` is rebuilt, 33 entries
+- [x] **ADR**: `docs/adr/0001`–`0015`, 15 documents, all accepted (0013–0015 accepted 2026-12-14)
+- [x] **Spec**: five change notes in `docs/spec/` (2026-10-20; 2026-10-30 ×2; 2026-12-08 ×2)
+- [x] **Docs index**: this file, `docs/README.md`; the machine index `.osp/docs/index.jsonl` is rebuilt and checked, 37 entries
 
 ## Follow-ups (out of scope for this pass)
 
-- Installer and font downloads (PRD M3), LICENSE (Q2), component placement
-  editing (Q5), and style packages / input method (Q7) are pending client
-  decisions.
+- Installer and font downloads (PRD M3), LICENSE (Q2), other component
+  transforms (PRD M4), and style packages / input method (Q7) are pending
+  client decisions.
