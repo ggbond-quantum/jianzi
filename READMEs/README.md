@@ -74,7 +74,7 @@ override an ADR.
 ## Read-on-demand — who reads what
 
 - **Product / client** → `docs/prd/index.md` → `business.md` + `roadmap.md`
-- **Guqin players / score makers** → `README.md` / `READMEs/zh/README-zh.md` + `docs/prd/user-flows.md`
+- **Guqin players / score makers** → 根 `README.md` / `READMEs/zh/README-zh.md` + `docs/prd/user-flows.md`
 - **Architect** → `docs/sad/` + `docs/adr/` + `docs/CONTEXT.md`
 - **Engineer** → `docs/sad/08_crosscutting_concepts.md` + the relevant ADR + `docs/spec/`; implementation lives in `src/jianzipu/`
 - **Reviewer** → `docs/sad/` views + the current Spec's acceptance criteria + the `tools/make_test_page.py` gate result
@@ -87,7 +87,7 @@ override an ADR.
 - [x] **CONTEXT**: `docs/CONTEXT.md` (domain glossary; the historical `docs/adr/CONTEXT.md` is retained unchanged)
 - [x] **ADR**: `docs/adr/0001`–`0015`, 15 documents, all accepted (0013–0015 accepted 2026-12-14)
 - [x] **Spec**: five change notes in `docs/spec/` (2026-10-20; 2026-10-30 ×2; 2026-12-08 ×2)
-- [x] **Docs index**: this file, `READMEs/README.md`; the machine index `.osp/docs/index.jsonl` is rebuilt and checked, 37 entries
+- [x] **Docs index**: this file; the machine index `.osp/docs/index.jsonl` is rebuilt and checked, 37 entries
 
 ## Follow-ups (out of scope for this pass)
 
