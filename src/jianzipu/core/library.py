@@ -39,6 +39,24 @@ class ComponentEntry:
     org_height: int
 
 
+def has_rotation_column(conn: sqlite3.Connection) -> bool:
+    """node 表是否有 Rotation 列（读取端双兼容的唯一探测点，AD-10）。"""
+    return any(
+        row[1] == "Rotation" for row in conn.execute("PRAGMA table_info(node)")
+    )
+
+
+def ensure_rotation_column(path: Path) -> None:
+    """给 node 补 Rotation 列（幂等）；只应作用于工作副本（D10，CustomSession 调用）。"""
+    conn = sqlite3.connect(path)
+    try:
+        if not has_rotation_column(conn):
+            conn.execute("ALTER TABLE node ADD COLUMN Rotation INTEGER NOT NULL DEFAULT 0")
+            conn.commit()
+    finally:
+        conn.close()
+
+
 class JianziLibrary:
     """对一个风格库 / 自定义库的读取访问。"""
 
@@ -70,14 +88,20 @@ class JianziLibrary:
         ]
 
     def placements(self, text: str) -> list[Placement]:
-        return [
-            Placement(stroke_id, dx, dy, dw, dh)
-            for stroke_id, dx, dy, dw, dh in self._conn.execute(
-                "SELECT StrokeID, DistX, DistY, DistWidth, DistHeight"
+        """条目各部件的摆放（按 Seq）；旧库无 Rotation 列时按 0° 读（AD-10 双兼容）。"""
+        if has_rotation_column(self._conn):
+            rows = self._conn.execute(
+                "SELECT StrokeID, DistX, DistY, DistWidth, DistHeight, Rotation"
                 " FROM node WHERE InputText = ? ORDER BY Seq",
                 (text,),
             )
-        ]
+            return [Placement(sid, dx, dy, dw, dh, rot) for sid, dx, dy, dw, dh, rot in rows]
+        rows = self._conn.execute(
+            "SELECT StrokeID, DistX, DistY, DistWidth, DistHeight"
+            " FROM node WHERE InputText = ? ORDER BY Seq",
+            (text,),
+        )
+        return [Placement(sid, dx, dy, dw, dh) for sid, dx, dy, dw, dh in rows]
 
     def components(self) -> dict[int, str]:
         return dict(self._conn.execute("SELECT StrokeID, PathData FROM component"))
@@ -141,17 +165,26 @@ def _copy_as_simplified(source: Path, out: sqlite3.Connection) -> CreateResult:
             src.execute("SELECT StrokeID, Title, PathData, OrgWidth, OrgHeight FROM component"),
         )
         copied = converted = conflicts = 0
+        has_rotation = has_rotation_column(src)
         for input_text, title, _author, source_id in src.execute(
             "SELECT InputText, Title, SourceAuthor, SourceID FROM jianzi ORDER BY SourceID, InputText"
         ):
             normalized = to_simplified(input_text)
-            nodes = list(
-                src.execute(
-                    "SELECT Seq, StrokeID, DistX, DistY, DistWidth, DistHeight"
+            if has_rotation:
+                nodes = src.execute(
+                    "SELECT Seq, StrokeID, DistX, DistY, DistWidth, DistHeight, Rotation"
                     " FROM node WHERE InputText = ? ORDER BY Seq",
                     (input_text,),
-                )
-            )
+                ).fetchall()
+            else:  # 旧库无列按 0°（AD-10 双兼容）
+                nodes = [
+                    (*values, 0)
+                    for values in src.execute(
+                        "SELECT Seq, StrokeID, DistX, DistY, DistWidth, DistHeight"
+                        " FROM node WHERE InputText = ? ORDER BY Seq",
+                        (input_text,),
+                    ).fetchall()
+                ]
             try:
                 # 自定义库不记录作者（只保留来源 ID 以便溯源）
                 out.execute(
@@ -164,8 +197,8 @@ def _copy_as_simplified(source: Path, out: sqlite3.Connection) -> CreateResult:
                 warnings.warn(f"编码「{input_text}」转为「{normalized}」后与已有条目冲突，已跳过")
                 continue
             out.executemany(
-                "INSERT INTO node (InputText, Seq, StrokeID, DistX, DistY, DistWidth, DistHeight)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO node (InputText, Seq, StrokeID, DistX, DistY, DistWidth, DistHeight,"
+                " Rotation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [(normalized, *node_row) for node_row in nodes],
             )
             copied += 1
@@ -323,18 +356,98 @@ def pick_entry(
             " VALUES (?, ?, NULL, ?)",
             (normalized, target_title or source_entry.title, source_entry.source_id),
         )
-        conn.executemany(
-            "INSERT INTO node (InputText, Seq, StrokeID, DistX, DistY, DistWidth, DistHeight)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [
-                (normalized, seq, p.stroke_id, p.x, p.y, p.w, p.h)
-                for seq, p in enumerate(placements, start=1)
-            ],
-        )
+        if has_rotation_column(conn):
+            conn.executemany(
+                "INSERT INTO node (InputText, Seq, StrokeID, DistX, DistY, DistWidth, DistHeight,"
+                " Rotation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (normalized, seq, p.stroke_id, p.x, p.y, p.w, p.h, int(p.rotation))
+                    for seq, p in enumerate(placements, start=1)
+                ],
+            )
+        else:  # 旧自定义库无 Rotation 列：原 7 列 INSERT，DEFAULT 0 兜底（ADR 0014 决定 5）
+            conn.executemany(
+                "INSERT INTO node (InputText, Seq, StrokeID, DistX, DistY, DistWidth, DistHeight)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (normalized, seq, p.stroke_id, p.x, p.y, p.w, p.h)
+                    for seq, p in enumerate(placements, start=1)
+                ],
+            )
         conn.commit()
     finally:
         conn.close()
     return PickResult(status="inserted", normalized_text=normalized)
+
+
+def copy_entry(dest_path: Path, source_path: Path, input_text: str) -> JianziEntry:
+    """把来源库的一个条目原样复制进目标库（临时库物化，TD-2/ADR 0015）。
+
+    jianzi 行保留原 InputText/Title/SourceAuthor/SourceID（不转简体：简体
+    不变量只约束自定义库，转换点保持在 pick_entry）；node 行全部复制（读取端
+    双兼容 Rotation，AD-10）；所需 component 轮廓补缺（已存在则跳过）。
+    目标已有该编码或来源无该编码时抛 ValueError，不覆盖、不写入。
+    """
+    src = sqlite3.connect(f"file:{source_path}?mode=ro", uri=True)
+    try:
+        row = src.execute(
+            "SELECT Title, SourceAuthor, SourceID FROM jianzi WHERE InputText = ?",
+            (input_text,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"来源库中不存在编码「{input_text}」")
+        title, author, source_id = row
+        if has_rotation_column(src):
+            nodes = src.execute(
+                "SELECT Seq, StrokeID, DistX, DistY, DistWidth, DistHeight, Rotation"
+                " FROM node WHERE InputText = ? ORDER BY Seq",
+                (input_text,),
+            ).fetchall()
+        else:  # 旧库无列按 0° 读（AD-10 双兼容）
+            nodes = [
+                (*values, 0)
+                for values in src.execute(
+                    "SELECT Seq, StrokeID, DistX, DistY, DistWidth, DistHeight"
+                    " FROM node WHERE InputText = ? ORDER BY Seq",
+                    (input_text,),
+                ).fetchall()
+            ]
+        stroke_ids = sorted({node_row[1] for node_row in nodes})
+        components = []
+        if stroke_ids:
+            placeholders = ",".join("?" * len(stroke_ids))
+            components = [
+                ComponentEntry(sid, comp_title or "", path_data or "", org_w, org_h)
+                for sid, comp_title, path_data, org_w, org_h in src.execute(
+                    "SELECT StrokeID, Title, PathData, OrgWidth, OrgHeight FROM component"
+                    f" WHERE StrokeID IN ({placeholders})",
+                    stroke_ids,
+                )
+            ]
+    finally:
+        src.close()
+
+    conn = sqlite3.connect(dest_path)
+    try:
+        if conn.execute(
+            "SELECT 1 FROM jianzi WHERE InputText = ?", (input_text,)
+        ).fetchone():
+            raise ValueError(f"目标库已存在编码「{input_text}」")
+        _insert_components(conn, components)
+        conn.execute(
+            "INSERT INTO jianzi (InputText, Title, SourceAuthor, SourceID)"
+            " VALUES (?, ?, ?, ?)",
+            (input_text, title, author, source_id),
+        )
+        conn.executemany(
+            "INSERT INTO node (InputText, Seq, StrokeID, DistX, DistY,"
+            " DistWidth, DistHeight, Rotation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(input_text, *node_row) for node_row in nodes],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return JianziEntry(input_text, title or "", author or "", source_id)
 
 
 def rename_entry(custom_path: Path, old_text: str, new_text: str) -> PickResult:

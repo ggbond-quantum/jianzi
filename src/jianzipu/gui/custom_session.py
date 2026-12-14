@@ -13,7 +13,14 @@ from typing import Callable
 
 from PySide6.QtWidgets import QMessageBox
 
-from jianzipu.core.library import JianziLibrary, create_custom_db, save_custom_db_as
+from jianzipu.core.editing import EntryEditor
+from jianzipu.core.library import (
+    JianziLibrary,
+    create_custom_db,
+    ensure_rotation_column,
+    save_custom_db_as,
+)
+from jianzipu.core.scripts import equivalence_key
 
 AskUnsaved = Callable[[], QMessageBox.StandardButton]
 
@@ -31,6 +38,7 @@ class CustomSession:
         self._saved_path: Path | None = None
         self._dirty = False
         self._work_dir: tempfile.TemporaryDirectory | None = None
+        self._editor: EntryEditor | None = None
 
     # ---- 状态 ----
 
@@ -62,6 +70,7 @@ class CustomSession:
         self._work_dir = tempfile.TemporaryDirectory(prefix="jianzipu-")
         work = Path(self._work_dir.name) / path.name
         shutil.copy2(path, work)
+        ensure_rotation_column(work)  # schema 升级只落在工作副本（D10）
         self._saved_path = Path(path)
         self._library = JianziLibrary.load(work)
         self._dirty = False
@@ -72,12 +81,14 @@ class CustomSession:
         self._work_dir = tempfile.TemporaryDirectory(prefix="jianzipu-")
         work = Path(self._work_dir.name) / path.name
         create_custom_db(work)
+        ensure_rotation_column(work)  # 幂等；新建库自带列，此处保持升级点唯一
         self._saved_path = Path(path)
         self._library = JianziLibrary.load(work)
         self._dirty = False
 
     def close(self) -> None:
         """丢弃工作副本：关闭读取连接并清理临时目录。"""
+        self._editor = None
         if self._library is not None:
             self._library.close()
             self._library = None
@@ -86,6 +97,33 @@ class CustomSession:
         if self._work_dir is not None:
             self._work_dir.cleanup()
             self._work_dir = None
+
+    # ---- 条目编辑绑定 ----
+
+    def entry_editor(self, shown_text: str | None) -> EntryEditor | None:
+        """中栏当前显示条目的编辑器（编辑状态与撤销历史的唯一属主）。
+
+        同等价类 → 原编辑器（必要时 rebind，历史保留）；另一等价类 → 新建
+        替换；find 无命中 → 清空绑定返回 None。shown_text=None 只返回 None，
+        不清空绑定（空白视图不是清栈事件）。open/create_blank/close 经
+        close() 一律清空。
+        """
+        if shown_text is None or self._library is None:
+            return None
+        found = self._library.find(shown_text)
+        if not found:
+            self._editor = None
+            return None
+        input_text = found[0].input_text
+        if self._editor is not None and self._editor.entry_key == equivalence_key(input_text):
+            if self._editor.entry_text != input_text:
+                self._editor.rebind(input_text)
+            return self._editor
+        self._editor = EntryEditor(self._library.path, input_text, on_write=self._mark_dirty)
+        return self._editor
+
+    def _mark_dirty(self) -> None:
+        self._dirty = True
 
     # ---- 保存 ----
 

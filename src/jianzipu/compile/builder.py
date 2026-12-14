@@ -19,6 +19,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._n_a_m_e import NameRecord
 from zhconv import convert as zh_convert
 
+from jianzipu.core.library import has_rotation_column
 from jianzipu.core.scripts import PREFIX_CHAR, canonical_char
 from jianzipu.core.synthesis import Placement, normalize_contours, place_components
 
@@ -170,11 +171,21 @@ def build_font(db_path: Path, out_dir: Path, formats: tuple[str, ...] = ("ttf", 
     author = row[0] if has_author else "Custom"
     texts = [r[0] for r in conn.execute("SELECT InputText FROM jianzi ORDER BY SourceID, InputText")]
     nodes: dict[str, list[Placement]] = {}
-    for text, sid, dx, dy, dw, dh in conn.execute(
-        "SELECT InputText, StrokeID, DistX, DistY, DistWidth, DistHeight"
-        " FROM node ORDER BY InputText, Seq"
-    ):
-        nodes.setdefault(text, []).append(Placement(sid, dx, dy, dw, dh))
+    if has_rotation_column(conn):  # 旧库无列按 0° 读（AD-10 双兼容）
+        node_rows = conn.execute(
+            "SELECT InputText, StrokeID, DistX, DistY, DistWidth, DistHeight, Rotation"
+            " FROM node ORDER BY InputText, Seq"
+        )
+    else:
+        node_rows = (
+            (text, sid, dx, dy, dw, dh, 0)
+            for text, sid, dx, dy, dw, dh in conn.execute(
+                "SELECT InputText, StrokeID, DistX, DistY, DistWidth, DistHeight"
+                " FROM node ORDER BY InputText, Seq"
+            )
+        )
+    for text, sid, dx, dy, dw, dh, rot in node_rows:
+        nodes.setdefault(text, []).append(Placement(sid, dx, dy, dw, dh, rot))
     components = dict(conn.execute("SELECT StrokeID, PathData FROM component"))
     conn.close()
 

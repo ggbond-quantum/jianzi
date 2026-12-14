@@ -17,11 +17,14 @@ from jianzipu.core.library import (
     ComponentEntry,
     CreateResult,
     JianziLibrary,
+    copy_entry,
     create_component_entry,
     create_custom_db,
     default_component_code,
     delete_entry,
+    ensure_rotation_column,
     fill_missing_components,
+    has_rotation_column,
     pick_entry,
     rename_entry,
     save_custom_db_as,
@@ -589,3 +592,161 @@ def test_create_component_entry_conflict_returns_existing(tmp_path):
         assert len(lib.entries()) == 1
     finally:
         lib.close()
+
+# ---- Rotation 列双兼容（批 2：D10/ADR 0014） ----
+
+
+def make_old_fixture_db(path: Path) -> Path:
+    """K5 之前的旧库：与合成风格库同数据，node 无 Rotation 列。"""
+    make_fixture_db(path)
+    conn = sqlite3.connect(path)
+    conn.execute("ALTER TABLE node DROP COLUMN Rotation")
+    conn.commit()
+    conn.close()
+    return path
+
+
+def test_has_rotation_column_detects_both_schemas(tmp_path):
+    new = make_fixture_db(tmp_path / "new.sqlite")
+    old = make_old_fixture_db(tmp_path / "old.sqlite")
+    for path, expected in ((new, True), (old, False)):
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            assert has_rotation_column(conn) is expected
+        finally:
+            conn.close()
+
+
+def test_placements_reads_absent_rotation_as_zero(tmp_path):
+    lib = JianziLibrary.load(make_old_fixture_db(tmp_path / "old.sqlite"))
+    try:
+        assert lib.placements("大換七") == [
+            Placement(1, 30, 1, 138, 145),
+            Placement(2, 169, 1, 162, 130),
+        ]
+    finally:
+        lib.close()
+
+
+def test_placements_returns_rotation_column_values(tmp_path):
+    path = make_fixture_db(tmp_path / "new.sqlite")
+    conn = sqlite3.connect(path)
+    conn.execute("UPDATE node SET Rotation = 90 WHERE InputText = '大換七' AND Seq = 1")
+    conn.commit()
+    conn.close()
+    lib = JianziLibrary.load(path)
+    try:
+        placements = lib.placements("大換七")
+        assert [p.rotation for p in placements] == [90, 0]
+    finally:
+        lib.close()
+
+
+def test_ensure_rotation_column_idempotent_and_defaults_zero(tmp_path):
+    path = make_old_fixture_db(tmp_path / "old.sqlite")
+    ensure_rotation_column(path)
+    ensure_rotation_column(path)  # 幂等
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        assert has_rotation_column(conn)
+        assert {row[0] for row in conn.execute("SELECT Rotation FROM node")} == {0}
+    finally:
+        conn.close()
+
+
+# ---- copy_entry：临时库物化（批 6：TD-2/ADR 0015） ----
+
+
+def test_copy_entry_preserves_original_encoding_and_fields(tmp_path):
+    """jianzi 行原样复制：不转简体，Title/SourceAuthor/SourceID 全保留。"""
+    source = make_fixture_db(tmp_path / "style.sqlite")
+    dest = tmp_path / "temp.sqlite"
+    create_custom_db(dest)
+    entry = copy_entry(dest, source, "大換七")
+    assert entry.input_text == "大換七"  # 原文保留（不是简体「大换七」）
+    assert (entry.title, entry.source_author, entry.source_id) == ("挑换", "云霄客", 2)
+    lib = JianziLibrary.load(dest)
+    try:
+        assert lib.find("大換七")[0] == entry
+        assert lib.find("大换七")[0].input_text == "大換七"  # 等价匹配仍命中
+    finally:
+        lib.close()
+
+
+def test_copy_entry_copies_node_rows_with_rotation(tmp_path):
+    source = make_fixture_db(tmp_path / "style.sqlite")
+    conn = sqlite3.connect(source)
+    conn.execute("UPDATE node SET Rotation = 90 WHERE InputText = '大換七' AND Seq = 1")
+    conn.commit()
+    conn.close()
+    dest = tmp_path / "temp.sqlite"
+    create_custom_db(dest)
+    copy_entry(dest, source, "大換七")
+    conn = sqlite3.connect(f"file:{dest}?mode=ro", uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT Seq, StrokeID, DistX, DistY, DistWidth, DistHeight, Rotation"
+            " FROM node WHERE InputText = '大換七' ORDER BY Seq"
+        ).fetchall()
+    finally:
+        conn.close()
+    assert rows == [
+        (1, 1, 30, 1, 138, 145, 90),
+        (2, 2, 169, 1, 162, 130, 0),
+    ]
+
+
+def test_copy_entry_from_old_library_reads_rotation_as_zero(tmp_path):
+    source = make_fixture_db(tmp_path / "old.sqlite")
+    conn = sqlite3.connect(source)
+    conn.execute("ALTER TABLE node DROP COLUMN Rotation")
+    conn.commit()
+    conn.close()
+    dest = tmp_path / "temp.sqlite"
+    create_custom_db(dest)
+    copy_entry(dest, source, "大七")
+    conn = sqlite3.connect(f"file:{dest}?mode=ro", uri=True)
+    try:
+        rotations = {row[0] for row in conn.execute("SELECT Rotation FROM node")}
+    finally:
+        conn.close()
+    assert rotations == {0}  # 旧库无列按 0°（AD-10）
+
+
+def test_copy_entry_copies_outlines_and_skips_existing(tmp_path):
+    source = make_fixture_db(tmp_path / "style.sqlite")
+    dest = tmp_path / "temp.sqlite"
+    create_custom_db(dest)
+    conn = sqlite3.connect(dest)
+    conn.execute(
+        "INSERT INTO component (StrokeID, Title, PathData, OrgWidth, OrgHeight)"
+        " VALUES (1, '旧甲', 'M 0 0 L 1 1', 1, 1)"
+    )
+    conn.commit()
+    conn.close()
+    copy_entry(dest, source, "大七")  # 只用 StrokeID 1
+    conn = sqlite3.connect(f"file:{dest}?mode=ro", uri=True)
+    try:
+        rows = conn.execute(
+            "SELECT StrokeID, Title, PathData FROM component ORDER BY StrokeID"
+        ).fetchall()
+    finally:
+        conn.close()
+    assert rows == [(1, "旧甲", "M 0 0 L 1 1")]  # 已存在跳过、不覆盖；未用到的 2 不复制
+
+
+def test_copy_entry_target_exists_raises(tmp_path):
+    source = make_fixture_db(tmp_path / "style.sqlite")
+    dest = tmp_path / "temp.sqlite"
+    create_custom_db(dest)
+    copy_entry(dest, source, "大七")
+    with pytest.raises(ValueError):
+        copy_entry(dest, source, "大七")  # 不覆盖
+
+
+def test_copy_entry_source_missing_raises(tmp_path):
+    source = make_fixture_db(tmp_path / "style.sqlite")
+    dest = tmp_path / "temp.sqlite"
+    create_custom_db(dest)
+    with pytest.raises(ValueError):
+        copy_entry(dest, source, "不存在")

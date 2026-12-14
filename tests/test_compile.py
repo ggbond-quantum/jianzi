@@ -290,3 +290,63 @@ def test_windows_gdi_accepts_built_fonts(built):
         added = gdi.AddFontResourceExW(str(path), 0x10, None)  # FR_PRIVATE
         assert added > 0, f"{path.name} 被 Windows 拒绝，无法安装"
         gdi.RemoveFontResourceExW(str(path), 0x10, None)
+
+# ---- Rotation 双兼容与旋转一致性（批 2：D8/D10） ----
+
+
+def _glyph_coords(font: TTFont, name: str):
+    glyf = font["glyf"]
+    coords, end_pts, _flags = glyf[name].getCoordinates(glyf)
+    return coords, end_pts
+
+
+def test_compile_absent_rotation_matches_zero_column(tmp_path):
+    """旧库（无 Rotation 列）与全 0 新库：字形轮廓逐位一致（读取端永久双兼容）。"""
+    old = make_fixture_db(tmp_path / "old.sqlite")
+    conn = sqlite3.connect(old)
+    conn.execute("ALTER TABLE node DROP COLUMN Rotation")
+    conn.commit()
+    conn.close()
+    new = make_fixture_db(tmp_path / "new.sqlite")
+
+    old_font = TTFont(build_font(old, tmp_path / "out_old", formats=("ttf",)).ttf_path)
+    new_font = TTFont(build_font(new, tmp_path / "out_new", formats=("ttf",)).ttf_path)
+
+    assert old_font["glyf"].compile(old_font) == new_font["glyf"].compile(new_font)
+
+
+def test_compile_rotated_entry_matches_synthesis(tmp_path):
+    """含旋转条目的字形与 core.synthesis 合成一致：轮廓数相同、包围盒差 ≤1 字体单位。"""
+    from jianzipu.core.synthesis import Placement, normalize_contours, place_components
+
+    db = make_fixture_db(tmp_path / "rot.sqlite")
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE node SET Rotation = 30 WHERE InputText = '大七'")
+    conn.commit()
+    conn.close()
+
+    result = build_font(db, tmp_path / "out", formats=("ttf",))
+    font = TTFont(result.ttf_path)
+    name = f"uni{result.mapping['大七']:04X}"
+
+    components = {1: "M 0 0 L 100 0 L 100 100 Z"}
+    (placed,) = place_components([Placement(1, 30, 1, 138, 145, 30)], components)
+    expected_contours = normalize_contours([placed])
+
+    coords, end_pts = _glyph_coords(font, name)
+    assert len(end_pts) == len(expected_contours)  # 轮廓数相同
+
+    # 网格 → 字体单位（与 builder._to_font_units 同式：Y 翻转发生在旋转之后）
+    s = 1000 * (1 - 2 * 0.05) / 350
+
+    def to_font(x, y):
+        return (50 + x * s, 950 - y * s)
+
+    xmin, xmax, ymin, ymax = placed.bbox()
+    expected = [to_font(xmin, ymax), to_font(xmax, ymin)]  # Y 翻转后的两角
+    got = [(min(x for x, _ in coords), min(y for _, y in coords)),
+           (max(x for x, _ in coords), max(y for _, y in coords))]
+    assert abs(got[0][0] - expected[0][0]) <= 1  # 包围盒差 ≤1 字体单位
+    assert abs(got[0][1] - expected[0][1]) <= 1
+    assert abs(got[1][0] - expected[1][0]) <= 1
+    assert abs(got[1][1] - expected[1][1]) <= 1

@@ -1,10 +1,10 @@
 .raw/
 
 .venv/
-adr/
+/adr/
 styles/
 dist/
-spec/
+/spec/
 
 *.pyc
 *.sqlite
@@ -18,14 +18,7 @@ tmp/
 
 roles/
 
-docs/adr/
-docs/spec/
 docs/intent/
-docs/prd/
-docs/sad/
-docs/CONTEXT.md
-
-
 
 # >>> OSP 
 .osp/

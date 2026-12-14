@@ -10,6 +10,7 @@ from jianzipu.core.synthesis import (
     normalize_contours,
     place_components,
     render_svg,
+    rotated_aabb,
 )
 from jianzipu.extract.build import build_style_db
 
@@ -171,3 +172,72 @@ def test_normalize_keeps_hole_opposite_after_flip():
     hole = min(areas, key=abs)
     assert main > 0   # 外轮廓统一为正
     assert hole < 0   # 孔洞与外轮廓异号（非零环绕下保持空心）
+
+
+# ---- 旋转几何（批 2：D8/D13） ----
+
+
+def _unrotated_segments(component: str, x: float, y: float, w: float, h: float):
+    """批 2 之前的 bbox-fit 摆放参照实现：0° 输出必须与它逐位相同。"""
+    path = parse_path(component)
+    xmin, xmax, ymin, ymax = path.bbox()
+    sx, sy = w / (xmax - xmin), h / (ymax - ymin)
+    tx, ty = x - xmin * sx, y - ymin * sy
+    return [
+        (complex(s.start.real * sx + tx, s.start.imag * sy + ty),
+         complex(s.end.real * sx + tx, s.end.imag * sy + ty))
+        for s in path
+    ]
+
+
+def test_place_components_zero_rotation_is_bit_identical():
+    """rotation 缺省/为 0 时输出与既有 bbox-fit 路径逐位相同（D8 的回归机制）。"""
+    components = {1: "M 0 0 L 100 0 L 100 100 Z"}
+    expected = _unrotated_segments("M 0 0 L 100 0 L 100 100 Z", 30, 1, 138, 145)
+
+    for placement in (
+        Placement(1, 30, 1, 138, 145),
+        Placement(1, 30, 1, 138, 145, 0),
+        Placement(1, 30, 1, 138, 145, 0.0),
+    ):
+        (placed,) = place_components([placement], components)
+        assert [(s.start, s.end) for s in placed] == expected  # 逐位（==，非 approx）
+
+
+def test_place_components_rotates_about_placement_center():
+    """正角 = 屏幕顺时针（Y 向下），绕摆放矩形中心旋转（D8）。"""
+    components = {1: "M 0 0 L 100 0 L 100 100 Z"}
+    (placed,) = place_components([Placement(1, 0, 0, 100, 100, 90)], components)
+
+    # 0° 角点 (0,0) (100,0) (100,100) 绕中心 (50,50) 顺时针 90° → (100,0) (100,100) (0,100)
+    assert [(s.start.real, s.start.imag) for s in placed] == pytest.approx(
+        [(100, 0), (100, 100), (0, 100)]
+    )
+
+
+def test_rotated_aabb_zero_degrees_is_exact_rect():
+    assert rotated_aabb(30, 40, 100, 50, 0) == (30, 40, 130, 90)
+
+
+def test_rotated_aabb_quarter_turns_keep_square_bounds():
+    for angle in (90, 180, 270, -90, 450):
+        assert rotated_aabb(0, 0, 100, 100, angle) == pytest.approx(
+            (0, 0, 100, 100), abs=1e-9
+        )
+
+
+def test_rotated_aabb_diagonal_at_45_degrees():
+    # 100×100 正方形绕中心 (50,50) 转 45°：外接正方形半边长 50√2
+    half = 50 * 2 ** 0.5
+    assert rotated_aabb(0, 0, 100, 100, 45) == pytest.approx(
+        (50 - half, 50 - half, 50 + half, 50 + half)
+    )
+
+
+def test_rotated_aabb_negative_and_over_360_match_normalized_angle():
+    base = rotated_aabb(10, 20, 30, 40, 30)
+    assert rotated_aabb(10, 20, 30, 40, -330) == pytest.approx(base)
+    assert rotated_aabb(10, 20, 30, 40, 390) == pytest.approx(base)
+    assert rotated_aabb(10, 20, 30, 40, -30) == pytest.approx(
+        rotated_aabb(10, 20, 30, 40, 330)
+    )

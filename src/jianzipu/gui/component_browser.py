@@ -78,9 +78,16 @@ class ComponentBrowserWindow(QMainWindow):
 
     COLUMNS = 8
 
-    def __init__(self, parent: QWidget | None = None, *, allow_opening_custom: bool = True) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None = None,
+        *,
+        allow_opening_custom: bool = True,
+        on_add_to_entry: Callable[[int], bool] | None = None,
+    ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("基本部件")
+        self._add_to_entry = on_add_to_entry
+        self.setWindowTitle("添加部件" if on_add_to_entry is not None else "基本部件")
         self.resize(920, 720)
         self._style: JianziLibrary | None = None
         self._custom: JianziLibrary | None = None
@@ -92,6 +99,13 @@ class ComponentBrowserWindow(QMainWindow):
         self._build_ui()
         # 托管模式下隐藏「打开自定义库」：避免绕过主窗口工作副本直写磁盘
         self._open_custom_button.setVisible(allow_opening_custom)
+        if on_add_to_entry is not None:
+            # 「加入当前减字」用法（§3.4）：纯选择器，隐藏来源/入库控件
+            self._load_style_button.setVisible(False)
+            self._open_custom_button.setVisible(False)
+            self._code_label.setVisible(False)
+            self._code.setVisible(False)
+            self.set_target(None, "中栏没有显示减字，请先选中一个减字")
         self._refresh_status()
 
     # ---- 公开操作（菜单/按钮与测试共用） ----
@@ -138,6 +152,10 @@ class ComponentBrowserWindow(QMainWindow):
         if self._selected is None:
             self.statusBar().showMessage("请先选中一个构件。", 5000)
             return None
+        if self._add_to_entry is not None:
+            if self._add_to_entry(self._components[self._selected].stroke_id):
+                self.close()  # 确认成功后窗口关闭（§3.4）
+            return None
         if self._custom is None:
             self.statusBar().showMessage("请先打开或新建一个自定义库。", 5000)
             return None
@@ -152,6 +170,23 @@ class ComponentBrowserWindow(QMainWindow):
             self.statusBar().showMessage(f"「{result.normalized_text}」已存在，未改动", 5000)
         return result
 
+    def set_target(self, name: str | None, reason: str | None) -> None:
+        """「加入当前减字」目标刷新：按钮文案随中栏条目更新，不可用时给出原因。"""
+        if self._add_to_entry is None:
+            return
+        if name is not None:
+            self._add_button.setText(f"加入当前减字「{name}」")
+        else:
+            self._add_button.setText("加入当前减字")
+        self._add_button.setEnabled(reason is None)
+        self._add_button.setToolTip(reason or "")
+
+    def load_components(self, components: list[ComponentEntry]) -> None:
+        """直接设置构件清单（加入当前减字模式：来自自定义库已有轮廓时）。"""
+        self._components = list(components)
+        self._refresh_grid()
+        self._refresh_status()
+
     # ---- 界面搭建 ----
 
     def _build_ui(self) -> None:
@@ -159,11 +194,11 @@ class ComponentBrowserWindow(QMainWindow):
         outer = QVBoxLayout(central)
 
         bar = QHBoxLayout()
-        load_style = QPushButton("加载风格库…")
+        self._load_style_button = QPushButton("加载风格库…")
         self._open_custom_button = QPushButton("打开自定义库…")
         self._search = QLineEdit()
         self._search.setPlaceholderText("搜索构件名称或编号")
-        bar.addWidget(load_style)
+        bar.addWidget(self._load_style_button)
         bar.addWidget(self._open_custom_button)
         bar.addWidget(self._search, 1)
         outer.addLayout(bar)
@@ -176,19 +211,28 @@ class ComponentBrowserWindow(QMainWindow):
         outer.addWidget(area, 1)
 
         bottom = QHBoxLayout()
-        bottom.addWidget(QLabel("编码："))
+        self._code_label = QLabel("编码：")
+        bottom.addWidget(self._code_label)
         self._code = QLineEdit()
         self._code.setPlaceholderText("选中构件后自动填入，可修改")
-        add = QPushButton("加入自定义库")
+        self._add_button = QPushButton("加入自定义库")
         bottom.addWidget(self._code, 1)
-        bottom.addWidget(add)
+        bottom.addWidget(self._add_button)
         outer.addLayout(bottom)
 
         self.setCentralWidget(central)
-        load_style.clicked.connect(self._choose_load_style)
+        self._load_style_button.clicked.connect(self._choose_load_style)
         self._open_custom_button.clicked.connect(self._choose_open_custom)
-        add.clicked.connect(self.add_selected)
+        self._add_button.clicked.connect(self.add_selected)
         self._search.textChanged.connect(self._refresh_grid)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt 命名约定
+        """Esc 关闭窗口：不写入任何内容（加入当前减字模式，§3.4）。"""
+        if event.key() == Qt.Key.Key_Escape:
+            self.close()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _refresh_grid(self) -> None:
         clear_layout(self._grid)

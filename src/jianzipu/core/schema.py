@@ -19,6 +19,7 @@ CREATE TABLE node (
     DistY      INTEGER,
     DistWidth  INTEGER,
     DistHeight INTEGER,
+    Rotation   INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (InputText, Seq)
 );
 CREATE TABLE component (

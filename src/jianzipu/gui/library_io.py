@@ -31,15 +31,22 @@ def build_library_root(
     query_key: str,
     *,
     sort_key: Callable[[JianziEntry], object] | None = None,
+    marked_keys: set[str] | None = None,
 ) -> QTreeWidgetItem:
-    """构造一个库目录节点：目录名 + 按搜索词过滤后的条目子节点。"""
+    """构造一个库目录节点：目录名 + 按搜索词过滤后的条目子节点。
+
+    marked_keys 是有临时编辑的条目等价键集合，命中者在条目名后挂「（临时）」标记。
+    """
     root = QTreeWidgetItem([label])
     root.setData(0, LIB_ROLE, str(path))
     items = sorted(entries, key=sort_key) if sort_key is not None else entries
     for entry in items:
         if query_key and query_key not in equivalence_key(entry.input_text):
             continue
-        child = QTreeWidgetItem([entry_label(entry)])
+        text = entry_label(entry)
+        if marked_keys and equivalence_key(entry.input_text) in marked_keys:
+            text += "（临时）"
+        child = QTreeWidgetItem([text])
         child.setData(0, TEXT_ROLE, entry.input_text)
         child.setData(0, LIB_ROLE, str(path))
         root.addChild(child)
