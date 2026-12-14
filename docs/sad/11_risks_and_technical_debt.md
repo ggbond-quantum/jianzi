@@ -25,7 +25,7 @@ applies_to: 0.1.0
 | # | Debt | Why it exists | Control / exit |
 |---|---|---|---|
 | D1 | `docs/adr/CONTEXT.md` 与新建 `docs/CONTEXT.md` 词汇表并存 | 前者是历史领域术语表，后者按 OSP 模板新建；本次约束不移动/不改名既有文档 | 由客户决定是否归档旧表并在新表中加 redirect；在决定前两者内容保持一致 |
-| D2 | 历史 `docs/spec/`（五篇单文件）与 OSP `docs/specs/` 命名不同 | 项目既有约定，本次约束不改目录名 | 在 `docs/README.md` 中明确实际路径；未来迁移需客户批准 |
+| D2 | 历史 `docs/spec/`（五篇单文件）与 OSP `docs/specs/` 命名不同 | 项目既有约定，本次约束不改目录名 | 在 `READMEs/README.md` 中明确实际路径；未来迁移需客户批准 |
 | D3 | ~~仓库根无 `VERSION`，`osp_sad_check.py` 回退到插件版本 0.3.2~~ | 产品版本原只在 `pyproject.toml` | 已解决：仓库根新增 `VERSION=0.1.0`，与 `pyproject.toml` 一致 |
 | D4 | ~~PRD 六件套缺 `id` 与 `## Revision history`，不满足 OSP PRD 契约~~ | 既有 PRD 按项目约定写成 | 已解决：Product Manager 已补齐 `id` 与 Revision history |
 | D5 | ~~`.osp/docs/index.jsonl` 未收录本次新增 SAD/CONTEXT~~ | 受「不动 .osp 受管文件」约束 | 已解决：索引已重建（当前 37 条，check OK；`docs/spec/` 五篇因 D2 的目录命名差不入索引，维持既有约定） |
