@@ -1,12 +1,13 @@
 # JIANZI Project Documentation
 
-This directory holds the durable documents committed to the repository. Session
-runtime state lives in `.osp/` (gitignored: `state.md`, `plan.md`, `kanban.md`,
-`docs/index.jsonl`, and the `context/` digests). Personal research and design
+This file is the documentation index for the repository. README files and
+assets live in `READMEs/`; the durable project documents live in `docs/`.
+Session runtime state lives in `.osp/` (gitignored: `state.md`, `plan.md`,
+`kanban.md`, `docs/index.jsonl`, and the `context/` digests). Personal research and design
 input lives in `docs/intent/` (gitignored). Source-code policy is in the
 repository-root `AGENTS.md`; product requirements are in
-[`docs/prd/`](prd/index.md); the current architecture is in
-[`docs/sad/`](sad/index.md).
+[`docs/prd/`](../docs/prd/index.md); the current architecture is in
+[`docs/sad/`](../docs/sad/index.md).
 
 ## Document types
 
@@ -26,7 +27,7 @@ implementation details live in `docs/sad/` and `docs/spec/`.
 
 ## Software Architecture Document (SAD)
 
-[`docs/sad/`](sad/index.md) is the top-level architectural truth for the current
+[`docs/sad/`](../docs/sad/index.md) is the top-level architectural truth for the current
 version. It uses the arc42 twelve-section skeleton plus OSP deep-dive views,
 Markdown + Mermaid, and minimal front-matter `type: sad`, `version`,
 `applies_to`. It is a synthesis, not a decision source.
@@ -39,7 +40,7 @@ SAD (current architecture) → ADR (latest decisions, docs/adr/0001–0015) / ch
 ```
 
 On conflict, the latest accepted architecture decision wins:
-[`docs/sad/09_architecture_decisions.md`](sad/09_architecture_decisions.md)
+[`docs/sad/09_architecture_decisions.md`](../docs/sad/09_architecture_decisions.md)
 resolves `supersedes` to the chain tail; editing the SAD text alone cannot
 override an ADR.
 
@@ -86,7 +87,7 @@ override an ADR.
 - [x] **CONTEXT**: `docs/CONTEXT.md` (domain glossary; the historical `docs/adr/CONTEXT.md` is retained unchanged)
 - [x] **ADR**: `docs/adr/0001`–`0015`, 15 documents, all accepted (0013–0015 accepted 2026-12-14)
 - [x] **Spec**: five change notes in `docs/spec/` (2026-10-20; 2026-10-30 ×2; 2026-12-08 ×2)
-- [x] **Docs index**: this file, `docs/README.md`; the machine index `.osp/docs/index.jsonl` is rebuilt and checked, 37 entries
+- [x] **Docs index**: this file, `READMEs/README.md`; the machine index `.osp/docs/index.jsonl` is rebuilt and checked, 37 entries
 
 ## Follow-ups (out of scope for this pass)
 
