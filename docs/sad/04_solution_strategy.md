@@ -19,11 +19,11 @@ flowchart TB
 
 ## S1 — 三段库与自包含快照
 
-`x.jdb`（只读）→ 按作者抽取的风格库（只读、自包含）→ 自定义库（唯一可写、编译唯一输入）。三段同 schema，风格库与自定义库都物理复制数据行（含部件轮廓）。任何写入自定义库的路径必须同时复制部件轮廓，`pick_entry` / `create_component_entry` / `create_custom_db` 共用 `_insert_components`；缺轮廓时用 `fill_missing_components()` 从任一风格库补齐（ADR 0002）。用户「自定义字体」就是一个库文件，没有项目管理概念。
+`x.jdb`（只读）→ 按作者抽取的风格库（文件只读、自包含）→ 自定义库（编译唯一输入；编辑经工作副本，保存才落盘）。三段同 schema，风格库与自定义库都物理复制数据行（含部件轮廓）。任何写入自定义库的路径必须同时复制部件轮廓，`pick_entry` / `create_component_entry` / `create_custom_db` / `copy_entry` 共用 `_insert_components`；缺轮廓时用 `fill_missing_components()` 从任一风格库补齐（ADR 0002）。用户「自定义字体」就是一个库文件，没有项目管理概念。K5/D11 增补：风格库版本的部件编辑经**会话级临时库**（第四种存储形态，同 schema、懒创建、关闭即弃，`TempSession` 持有）；它不是第四段库——不进真相层级、不可保存、唯一出口是 `pick_entry` 挑选入自定义库（ADR 0015）。
 
 ## S2 — 内存直构与预览编译同源
 
-编译器从自定义库读取部件轮廓与 node 位置，在内存中做仿射变换（缩放 + 平移 + Y 翻转）后用 fontTools pen 绘制；不经过「整字 SVG 落盘再导入」（ADR 0001）。轮廓规整统一收归 `core.synthesis.normalize_contours`：切分 → 去完全重复 → 去镜像重复 → 逐部件统一朝向；编译与 GUI 预览共用（ADR 0005），因此预览即编译结果。部件到 Dist 矩形采用 bbox-fit，`OrgWidth/OrgHeight` 只作 GUI 拖入新部件的初始尺寸，不参与渲染。
+编译器从自定义库读取部件轮廓与 node 摆放（含 `Rotation`），在内存中做仿射变换（bbox-fit 缩放 + 平移 + 绕摆放矩形中心旋转（0° 短路）+ Y 翻转）后用 fontTools pen 绘制；不经过「整字 SVG 落盘再导入」（ADR 0001、0014）。轮廓规整统一收归 `core.synthesis.normalize_contours`：切分 → 去完全重复 → 去镜像重复 → 逐部件统一朝向；编译与 GUI 预览共用（ADR 0005），因此预览即编译结果。部件到 Dist 矩形采用 bbox-fit，`OrgWidth/OrgHeight` 只作 GUI 拖入新部件的初始尺寸，不参与渲染。
 
 ## S3 — 输入编码 = PUA 码位 + GSUB 连字
 

@@ -34,8 +34,8 @@ applies_to: 0.1.0
 
 | Group | Metric | Source | Desired direction |
 |---|---|---|---|
-| 测试 | 通过用例数 | `uv run pytest`（118–119 tests） | 全绿 |
-| 测试 | 模块覆盖 | `tests/` 9 个测试文件 | 新增规则先有 RED 断言 |
+| 测试 | 通过用例数 | `uv run pytest`（基数见 Spec `## Behavior baseline`） | 全绿（环境依赖的数据测试除外） |
+| 测试 | 模块覆盖 | `tests/` 18 个测试文件 | 新增规则先有 RED 断言 |
 | 发布门禁 | 连字/简繁/前缀/GDI 四项 | `tools/make_test_page.py` | 全绿，任一失败即拦截 |
 | 数据 | 风格库数 / 共享部件数 | `styles/`（114 库 / 258 部件） | 自包含且 StrokeID 稳定 |
 | 几何 | 全库规整耗时 | ADR 0005：3212 字约 32.5–34.9s | 不退化 |

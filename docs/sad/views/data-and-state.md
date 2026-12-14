@@ -33,9 +33,9 @@ jianzi/
 ├─ dist/            # 字体产物 + mapping + fea
 ├─ docs/
 │  ├─ sad/          # 本 SAD（living）
-│  ├─ adr/          # 12 个架构决策 + 旧 CONTEXT.md
+│  ├─ adr/          # 15 个架构决策 + 旧 CONTEXT.md
 │  ├─ prd/          # 产品六件套
-│  ├─ spec/         # 三篇变更说明
+│  ├─ spec/         # 五篇变更说明
 │  └─ CONTEXT.md    # 领域术语表
 └─ .osp/            # 运行时状态（非产品数据）
 ```
@@ -48,7 +48,9 @@ jianzi/
 
 ### `styles/<作者>.sqlite` 与自定义库
 
-同 schema（`core.schema.SCHEMA`）：`jianzi(InputText PK, Title, SourceAuthor, SourceID)`、`node(InputText, Seq, StrokeID, DistX, DistY, DistWidth, DistHeight)`、`component(StrokeID PK, Title, PathData, OrgWidth, OrgHeight)`。风格库含 SourceAuthor；自定义库 SourceAuthor 为 NULL（混合来源），字体名回落 `Custom`。不变量：自定义库每条 InputText 为简体；任何入库操作同时复制部件轮廓。
+同 schema（`core.schema.SCHEMA`）：`jianzi(InputText PK, Title, SourceAuthor, SourceID)`、`node(InputText, Seq, StrokeID, DistX, DistY, DistWidth, DistHeight, Rotation)`、`component(StrokeID PK, Title, PathData, OrgWidth, OrgHeight)`。风格库含 SourceAuthor；自定义库 SourceAuthor 为 NULL（混合来源），字体名回落 `Custom`。不变量：自定义库每条 InputText 为简体；任何入库操作同时复制部件轮廓。
+
+`Rotation` 是可选列（INTEGER NOT NULL DEFAULT 0，屏幕顺时针整数度 0–359，[ADR 0014](../../adr/0014-node-rotation-column.md)）：新库自带；历史自定义库没有该列，读取端按 0° 读；只有自定义库的工作副本在打开时幂等补列，且只有保存/另存为才让磁盘文件带上它。风格库与 `.raw` 永不升级、永不改写；读取端的双兼容（有列/无列）是永久合同，不是过渡状态。写入侧同样双兼容（propagation 补全，TR-11）：`pick_entry` 按 `has_rotation_column` 双分写入，对无列旧库直接挑选走原 7 列 INSERT（DEFAULT 0 兜底）；`EntryEditor` 只写已升级的工作副本/临时库（I8）。
 
 ### `dist/*.ttf` / `*.otf`、`char_to_unicode*.json`、`.fea`
 
@@ -64,7 +66,8 @@ ADR 被接受后正文冻结；SAD 就地更新、每次追加一行 Revision hi
 |---|---|---|
 | `.raw/` | 无（只读资产） | 不写入 |
 | `styles/*.sqlite` | `extract.build.build_style_db`（抽取） | 目标已存在时重建；其余流程只读 |
-| 自定义库 `.sqlite` | `core.library` 写函数（经 `CustomSession` 工作副本）；绑定条目的 node 行另经 `core.editing.EntryEditor`（K5，唯一写方） | 编辑写临时副本；保存才刷回；未保存三选提示；冲突不覆盖 |
+| 自定义库 `.sqlite` | `core.library` 写函数（经 `CustomSession` 工作副本）；绑定条目的 node 行另经 `core.editing.EntryEditor`（K5，唯一写方）；工作副本的 `Rotation` 补列由 `CustomSession.open/create_blank` 经 `core.library.ensure_rotation_column` 执行（唯一升级者） | 编辑写临时副本；保存才刷回；未保存三选提示；冲突不覆盖 |
+| 临时库（系统临时目录，D11） | `gui.temp_session.TempSession`（懒建：`create_custom_db`；物化：`core.library.copy_entry`；条目编辑：`EntryEditor`；清条目：先解绑后 `delete_entry`） | 会话级，非产品真相：风格库条目首次编辑才创建，应用关闭即丢弃（提示一次）；数据出口唯一 = `pick_entry` 写入自定义库工作副本；风格库/`.raw`/自定义库磁盘原文件全程不写（ADR 0015） |
 | `dist/` | `compile.builder`（经 `jianzi-compile`） | 只写输出目录 |
 | `docs/sad/` | architect（唯一写入者） | 更新追加 Revision history |
 | `.osp/` | OSP 运行时 | 非产品数据，受管 |
@@ -85,6 +88,16 @@ ADR 被接受后正文冻结；SAD 就地更新、每次追加一行 Revision hi
 ```text
 自定义库条目：  不存在 → 工作副本中新增/挑选(标脏) → 保存(刷回磁盘) → 重命名/删除
                        ↘ 关闭/切换：保存 / 放弃 / 取消 三选
+
+自定义库 schema： 旧文件(无 Rotation 列) → 打开为工作副本时幂等补列(磁盘不动)
+                       → 保存/另存为：磁盘文件带上该列(单向) ；不保存：原文件字节不变
+
+临时库条目（D11）： 不存在 → 风格库版本首次修改(提示确认) → 物化(懒建库+copy_entry)
+                       → 编辑/撤销(临时编辑器，按条目) → 挑选：pick_entry 入自定义库工作副本，
+                         临时条目清空(先解绑后删) ；未挑选：应用关闭提示一次后整体丢弃
+                       ↘ 关闭/切换自定义库不影响；切到其他条目再回来：数据在、撤销历史按规则清空
+                       ↘ 卸载来源风格库不影响（条目自包含）；树标记随树项消失，
+                         可达性靠中栏/浏览历史，兜底 = 关闭时的丢弃提示（change-TRD §10.4）
 
 撤销历史（K5）：绑定条目时积累（仅内存，整条目行集快照） ⇄ 中栏版本切换保留
                        → 四种清栈事件：切换到其他等价类条目 / 当前条目重命名到另一等价类 /

@@ -2,11 +2,14 @@
 id: adr-0013-entry-editor-identity
 type: adr
 work_item: K5
-status: proposed
+status: accepted
 created: 2026-12-08
+accepted: 2026-12-14
 ---
 
 # 0013 部件行身份与撤销快照位于 core.editing，内存身份不入库
+
+> 接受记录：2026-12-14 客户集成验收确认 accepted（Orca item 23，event e360，与 ADR 0014/0015 一起作为已接受决定）。正文自接受起冻结；后续变化以新 ADR supersede。
 
 > 一句话（给客户）：编辑减字部件时，「这一个部件」的身份只活在编辑器的内存里，不写进数据库；撤销按整条目的完整状态快照来回切换。这样改层级、增删部件、撤销重做都不会认错部件，数据库一个字段都不用加。
 

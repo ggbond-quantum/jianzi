@@ -20,7 +20,7 @@ flowchart LR
 
 | Party / system | Relationship | Boundary |
 |---|---|---|
-| 琴人 / 制谱者 | 在 GUI 中加载风格库、挑选减字、保存并编译字体 | 不接触字体工程细节；不做部件摆放编辑（0.1.0） |
+| 琴人 / 制谱者 | 在 GUI 中加载风格库、挑选减字、编辑部件（拖动/缩放/旋转/增删/层级，自定义版本直接编辑、风格库版本经临时库编辑）、保存并编译字体 | 不接触字体工程细节；风格库文件与 `.raw` 对其永远只读 |
 | 风格库维护者 | 运行 `jianzi-extract` 与发布门禁 | 只写 `styles/`，不改 `.raw/` |
 | 广陵神器原始库 | 唯一原始数据来源，只读 | 系统不拥有、不改写 |
 | Word / Dorico | 安装字体并按编码输入减字 | 排版引擎行为不受系统控制（936 位、空白字形、现代格式） |
@@ -30,8 +30,10 @@ flowchart LR
 ```mermaid
 flowchart TB
     RAW[".raw/x.jdb + .raw/stk/*.emf"] -->|jianzi-extract| STYLE["styles/*.sqlite 风格库"]
-    STYLE -->|GUI 只读加载| GUI[桌面 GUI]
+    STYLE -->|GUI 只读加载（文件只读）| GUI[桌面 GUI]
     GUI -->|挑选 / 单构件入库| CUSTOM[自定义库 .sqlite]
+    GUI -.->|风格版本首次编辑物化 copy_entry| TEMP["临时库（会话级，关闭即弃）"]
+    TEMP -.->|挑选 pick_entry 唯一出口| CUSTOM
     STYLE -->|另存| CUSTOM
     CUSTOM -->|jianzi-compile| FONT["dist/*.ttf + *.otf + mapping.json + .fea"]
     FONT -->|make_test_page.py| GATE[发布门禁]
@@ -52,13 +54,13 @@ flowchart TB
 
 ## Scope
 
-**Inside:** 抽取（原库→风格库）、浏览/对比、挑选入库、单构件减字、自定义库生命周期、字体编译、发布校验、Windows/Word 兼容适配器。
+**Inside:** 抽取（原库→风格库）、浏览/对比、挑选入库、单构件减字、自定义库生命周期、部件编辑（自定义版本经工作副本、风格库版本经会话级临时库，Q5 已落定）、字体编译、发布校验、Windows/Word 兼容适配器。
 
-**Outside:** 部件摆放/缩放编辑（Q5）、风格包工具（M5）、输入面板与输入法（M6）、安装包与字体分发（M3）、macOS/Linux 等价验证（Q4）、云端协作、通用中文字库。
+**Outside:** 风格包工具（M5）、输入面板与输入法（M6）、安装包与字体分发（M3）、macOS/Linux 等价验证（Q4）、云端协作、通用中文字库。
 
 ## Context-level invariants
 
-1. `.raw/` 与 `styles/` 永远只读；所有用户编辑只落自定义库。
+1. `.raw/` 与 `styles/` 永远只读；用户编辑只落自定义库工作副本或会话级临时库（临时数据的唯一出口是「挑选」写入自定义库，关闭应用即丢弃）。
 2. 风格库与自定义库自包含；编译不依赖原始库在场。
 3. 自定义库是编译的唯一输入，不存在绕过库的字体生成路径。
 4. 单字编码不自动连字；`〇` 只作转义前缀、被规则消费且自身不可见。

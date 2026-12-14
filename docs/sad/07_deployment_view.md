@@ -67,8 +67,8 @@ flowchart TB
 
 1. 同步推进 `pyproject.toml` 与 `uv.lock` 的版本。
 2. 把 `docs/sad/**.md` 的 `version` 与 `applies_to` 同步到同一版本。
-3. 运行 `python scripts/osp_sad_check.py`，输出应为 `sad: OK`。
-4. 运行 `uv run pytest`（118–119 tests），再运行 `python scripts/osp_docs_index.py rebuild` 与 `check`。
+3. 运行 `python scripts/osp_sad_check.py`，输出应为 `sad: OK`（`osp_*.py` 脚本位于 OSP 插件根的 `scripts/`，不在仓库内；从仓库根以插件路径调用）。
+4. 运行 `uv run pytest`（基数与红/绿构成见 Spec `## Behavior baseline`；数据依赖测试需 `.raw/`、`styles/` 在场），再运行 `python scripts/osp_docs_index.py rebuild` 与 `check`。
 5. 运行 `uv run python tools/make_test_page.py --ttf <font> --mapping <char_to_unicode.json> --out-dir <dir>`。
 6. 记录证据；琐碎改动记「无架构变更」，不改 SAD。
 

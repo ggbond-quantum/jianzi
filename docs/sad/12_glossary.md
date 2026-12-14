@@ -25,8 +25,8 @@ applies_to: 0.1.0
 | **`liga` 规则** | GSUB 连字：多字编码按长度降序匹配；单字编码用 `〇` 前缀触发。 |
 | **发布门禁** | `tools/make_test_page.py` 的四项校验：全量塑形、简繁等价、单字前缀双向、GDI 可安装。 |
 | **StrokeID** | 部件的稳定标识；一个 ID 永远指代同一部件含义，是风格包机制的基础。 |
-| **node / qnode** | 减字中一个部件的摆放记录（StrokeID + DistX/Y/Width/Height），按 `Seq` 排序。`Seq` 只是排序键：条目内互不相同（主键 `(InputText, Seq)`），不要求连续或为正，层级命令会改写它。因此主键不是一行 `node` 在编辑期间的身份；选中和撤销步指向行本身。 |
-| **条目 / 版本** | 「条目」的跨库同一性按简繁等价类判定（与各库 `find()` 的等价匹配一致，领域定义见 CONTEXT.md）；同组各版本的 InputText 写法可以不同。代码里的 `entry`（`JianziEntry`、`pick_entry`、`rename_entry`、`delete_entry`）是单个库内的记录，即一个**版本**（`VersionItem` = `entry` + `library` + `is_custom`）。中栏版本列表由 `_show_entry` 按各库 `find()` 归组，每个库取第一个命中；`MainWindow._current_text` 是点击来源的写法。 |
+| **node / qnode** | 减字中一个部件的摆放记录（StrokeID + DistX/Y/Width/Height + `Rotation`），按 `Seq` 排序。`Rotation` 是可选列（整数度 0–359，屏幕顺时针，默认 0，ADR 0014）：旧库无列按 0° 读，只有自定义库工作副本打开时补列、保存才落盘。`Seq` 只是排序键：条目内互不相同（主键 `(InputText, Seq)`），不要求连续或为正，层级命令会改写它。因此主键不是一行 `node` 在编辑期间的身份；选中和撤销步指向行本身。 |
+| **条目 / 版本** | 「条目」的跨库同一性按简繁等价类判定（与各库 `find()` 的等价匹配一致，领域定义见 CONTEXT.md）；同组各版本的 InputText 写法可以不同。代码里的 `entry`（`JianziEntry`、`pick_entry`、`rename_entry`、`delete_entry`）是单个库内的记录，即一个**版本**（`VersionItem` = `entry` + `library` + `is_custom` + `is_temp`）。版本有三态：自定义库版本（`is_custom`）、临时编辑（未挑选）版本（`is_temp`，ADR 0015）、风格库原版（两者皆非——已有临时版本时是只读**对照视图**，否则是可编辑的 **armed** 版本，首次修改物化进临时库）。中栏版本列表由 `_show_entry` 按各库 `find()` 归组（临时编辑在前），条目存在临时版本时默认显示临时版本；`MainWindow._current_text` 是点击来源的写法。 |
 | **层级** | 条目内 `node` 行按 `Seq` 的逻辑先后（最小为最底层）。预览与编译都把全部轮廓并成一条非零环绕路径，重叠处的填充与层级无关；层级只影响命中优先级、「选择部件」列表顺序和状态栏层数。 |
 | **撤销历史** | 当前条目的撤销步序列，仅在内存、不写入文件。与 `gui/history.py` 的**浏览历史**（返回/前进/历史列表，记录 (编码, 来源库)）是两个东西。 |
 | **component 表** | 风格库/自定义库中的部件轮廓表（`PathData` + 原始尺寸），是自包含的关键。 |
